@@ -1,8 +1,8 @@
-# 实验2（B+Tree）四人分工与接口契约
+# 实验2（B+Tree）分工与接口契约
 
 > 适用仓库：`src/`（BusTub 2023.1 框架 + Fall 2022 Project 2 骨架）
-> 目标：4 人并行开发，文件写入不重叠；先冻结声明，最后统一集成测试。
-> 本文档是接口契约，不是验收标准。中间不设模块验收，只要求各自分支能编译。
+> 目标：并行开发，文件写入不重叠；先冻结声明，最后统一集成测试。
+> 本文档是接口契约，不是验收标准。中间不设模块验收。
 
 ---
 
@@ -461,13 +461,8 @@ class BPlusTreeInternalPage : public BPlusTreePage {
 - 标准库：`<cstring>`、`<algorithm>`、`<utility>`、`assert`。
 - **不能**使用 `BufferPoolManager`、`Page`、`BPlusTree`、`Transaction`；页面层不感知 buffer pool。
 
-### 2.5 M1 自测
 
-- 编译：`cd src/build && make bustub -j$(nproc)`（只编译静态库，不链接可执行文件）。
-- 用 `b_plus_tree_printer` 手工构造小页，或写一个只 new 一个 page、Init、Insert、Lookup、Remove 的临时测试。
-- 检查：`GetMinSize()` 三种页、`Insert` 返回 -1 的重复 key、`MoveHalfTo` 后两边 size 之和不变。
-
-### 2.6 M1 边界
+### 2.5 M1 边界
 
 - 不改 `b_plus_tree.*`、`index_iterator.*`、测试文件。
 - 不维护父页 key、`parent_page_id_`、`next_page_id_`（除了自己的 `Init`/`SetNextPageId`）。
@@ -790,14 +785,8 @@ class BPlusTreeInternalPage : public BPlusTreePage {
 7. 删除页的顺序：先从父页 RemoveAt，再 `UnpinPage(node, true)`，最后 `DeletePage(node_id)`；不要在还持有 latch 时 DeletePage。
 8. 迭代器不做并发叶扫描；并发测试在 join 之后才范围扫描。
 
-### 3.6 M2 自测
 
-- `make b_plus_tree_insert_test` → `./test/b_plus_tree_insert_test`（C1 三个测试）。
-- `make b_plus_tree_delete_test` → `./test/b_plus_tree_delete_test --gtest_also_run_disabled_tests`（默认是 DISABLED）。
-- 调试：`make b_plus_tree_printer`，`5 5`、`f input.txt`、`g my-tree.dot`、`dot -Tpng -O my-tree.dot`。
-- CP2：`make b_plus_tree_concurrent_test`、`make b_plus_tree_contention_test`。
-
-### 3.7 M2 边界
+### 3.6 M2 边界
 
 - 不改 M1 的页文件、M3 的迭代器文件、测试文件。
 - `Begin/Begin(key)/End` 必须调用 M3 的构造函数，不要自己实现迭代器逻辑。
@@ -908,13 +897,7 @@ class IndexIterator {
 - `reinterpret_cast<LeafPage *>(page_->GetData())`。
 - **不能**调用 `BPlusTree::Insert/Remove/GetValue`，也不要自己加叶扫描 latch。
 
-### 4.5 M3 自测
-
-- 独立测试：`NewPage` → `Init` → 手工 `Insert` 几个 key → `IndexIterator(bpm, page, 0)` → `++` / `*` / `IsEnd`。
-- 集成测试：等 M2 的 `Begin/Begin(key)/End` 合入后，用 `b_plus_tree_concurrent_test` 的 `InsertTest1/2` 验证范围扫描。
-- 检查：析构/++ 后 pin count 归零；跨叶时 `next_page_id` 正确；`End()` 与最后一个 `++` 相等。
-
-### 4.6 M3 边界
+### 4.5 M3 边界
 
 - 不改 `b_plus_tree.cpp/h`；`Begin/Begin(key)/End` 由 M2 加。
 - 不实现并发叶扫描锁；本项目并发测试先 join 再扫描。
@@ -936,19 +919,8 @@ class IndexIterator {
 
 **不修改任何 `src/` 源码。**
 
-### 5.2 任务清单
 
-- [ ] 基线构建：`cd src/build && cmake .. && make -j$(nproc)`。
-- [ ] 修正 `p2_test.sh`：去掉不存在的 `b_plus_tree_sequential_scale_test`；C1 用 `b_plus_tree_insert_test`；delete 加 `--gtest_also_run_disabled_tests`。
-- [ ] 运行测试矩阵（见 5.3），记录结果与截图。
-- [ ] 用 `b_plus_tree_printer` 在测试失败时输出 dot/png，辅助定位。
-- [ ] `make format`、`make check-lint`、`make check-clang-tidy-p2`。
-- [ ] 按 0.2 的顺序合并分支，解决冲突（只允许 M1/M2/M3 的 owner 改对应源码）。
-- [ ] 汇总测试截图到 `result/`。
-- [ ] 写报告：架构、页布局、插入/删除/迭代器/并发设计、测试结果、分工。
-- [ ] 提交：`make submit-p2`（如果该 target 存在；否则按课程要求打包）。
-
-### 5.3 测试矩阵
+### 5.2 测试矩阵
 
 | 测试 | 命令 | 覆盖 |
 |---|---|---|
@@ -958,7 +930,7 @@ class IndexIterator {
 | 竞争 | `./test/b_plus_tree_contention_test` | 锁竞争基准 |
 | 格式 | `make format` / `make check-lint` / `make check-clang-tidy-p2` | 代码规范 |
 
-### 5.4 合并顺序
+### 5.3 合并顺序
 
 ```text
 p2/pages → p2/iterator → p2/tree → p2/integration
@@ -968,13 +940,7 @@ p2/pages → p2/iterator → p2/tree → p2/integration
 - `p2/tree` 合入前，`p2/iterator` 必须已在 main，否则 `Begin` 链接失败。
 - 冲突处理：`b_plus_tree.cpp` 只由 M2 改；`index_iterator.*` 只由 M3 改；页面文件只由 M1 改。
 
-### 5.5 报告与提交
-
-- 报告至少包含：页布局、`GetMinSize` 规则、插入分裂、删除借位/合并、迭代器、latch crabbing、测试截图、分工表。
-- 截图命名与 P1 一致：`result_*.png`。
-- 提交前确认：没有改测试期望、没有把 `build/` 提交、没有把个人临时文件提交。
-
-### 5.6 M4 边界
+### 5.4 M4 边界
 
 - 不改源码；发现 bug 提给对应 owner。
 - 如果时间紧必须由 M4 改源码，等对应 owner 的分支合并完成后再改，保证同一时刻只有一个写者。
@@ -1026,17 +992,3 @@ p2-contract（声明；占位可选）
 8. 迭代器持有叶页的 pin；`Begin/Begin(key)` 返回后调用方不要手动 unpin。
 9. 删除页的顺序：父页 `RemoveAt` → `UnpinPage(node, true)` → `DeletePage(node_id)`；不要在持锁时删除。
 10. `make format` 会改文件；在提交前跑，避免把格式改动混进功能 commit。
-
----
-
-## 8. 最终检查表
-
-- [ ] `p2-contract` commit 包含 leaf/internal/b_plus_tree/index_iterator 的声明（`throw` 占位可选）。
-- [ ] M1 的 `.h` 与本文档一致；M2/M3 只读。
-- [ ] M2 的 `FindLeafPage` 签名与本文档一致；CP1 忽略 `op/transaction`。
-- [ ] M3 的构造函数签名与本文档一致；M2 按此构造。
-- [ ] 没有 M3 改 `b_plus_tree.cpp`，没有 M1 改树文件，没有 M4 改源码。
-- [ ] 合并顺序 `pages → iterator → tree → integration`。
-- [ ] 最终测试：insert、delete（含 disabled）、concurrent、contention 全绿。
-- [ ] `make format`、`make check-lint`、`make check-clang-tidy-p2` 通过。
-- [ ] `result/` 截图与报告完成。
