@@ -50,6 +50,25 @@ class BPlusTreeLeafPage : public BPlusTreePage {
   void SetNextPageId(page_id_t next_page_id);
   auto KeyAt(int index) const -> KeyType;
 
+  // ===== P2 contract: see docs/p2-division-and-contract.md =====
+  // Return the (key, value) at index. Does not modify fields. index < GetSize().
+  auto GetItem(int index) const -> const MappingType &;
+  // lower_bound: first i with KeyAt(i) >= key; returns [0, GetSize()].
+  auto Lookup(const KeyType &key, const KeyComparator &comparator) const -> int;
+  // Sorted insert; returns index, or -1 on duplicate. Modifies array_ and size_.
+  auto Insert(const KeyType &key, const ValueType &value, const KeyComparator &comparator) -> int;
+  // Remove exact key; returns new size, or -1 if absent. Modifies array_ and size_.
+  auto RemoveAndDeleteRecord(const KeyType &key, const KeyComparator &comparator) -> int;
+  // Split: move [size/2, size) to recipient. Modifies both size_/array_.
+  // Does NOT touch parent_page_id_ or next_page_id_; the tree layer owns those.
+  void MoveHalfTo(BPlusTreeLeafPage *recipient);
+  // Merge: append all entries to recipient; this page becomes empty.
+  // Does NOT touch parent/next; the tree layer owns those.
+  void MoveAllTo(BPlusTreeLeafPage *recipient);
+  // Redistribute one entry; parent separator key is updated by the tree layer.
+  void MoveFirstToEndOf(BPlusTreeLeafPage *recipient);
+  void MoveLastToBeginningOf(BPlusTreeLeafPage *recipient);
+
  private:
   page_id_t next_page_id_;
   // Flexible array member for page data.

@@ -22,8 +22,11 @@ namespace bustub {
 INDEX_TEMPLATE_ARGUMENTS
 class IndexIterator {
  public:
-  // you may define your own constructor based on your member variables
+  // End sentinel: bpm_=nullptr, page_=nullptr, index_=0.
   IndexIterator();
+  // Takes ownership of the pinned page. Precondition: page != nullptr,
+  // 0 <= index < leaf->GetSize().
+  IndexIterator(BufferPoolManager *bpm, Page *page, int index);
   ~IndexIterator();  // NOLINT
 
   auto IsEnd() -> bool;
@@ -32,12 +35,18 @@ class IndexIterator {
 
   auto operator++() -> IndexIterator &;
 
-  auto operator==(const IndexIterator &itr) const -> bool { throw std::runtime_error("unimplemented"); }
+  auto operator==(const IndexIterator &itr) const -> bool {
+    return page_ == itr.page_ && index_ == itr.index_;
+  }
 
-  auto operator!=(const IndexIterator &itr) const -> bool { throw std::runtime_error("unimplemented"); }
+  auto operator!=(const IndexIterator &itr) const -> bool { return !(*this == itr); }
 
  private:
-  // add your own private member variables here
+  using LeafPage = BPlusTreeLeafPage<KeyType, ValueType, KeyComparator>;
+
+  BufferPoolManager *bpm_{nullptr};
+  Page *page_{nullptr};  // the iterator owns this pin
+  int index_{0};
 };
 
 }  // namespace bustub
