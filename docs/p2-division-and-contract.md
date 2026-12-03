@@ -6,42 +6,39 @@
 
 ---
 
-## 0. 四个模块总览
+## 0. 三个模块总览
 
 | 模块 | 负责人 | 覆盖的官方 Task | 只写文件 | 只读依赖 |
 |---|---|---|---|---|
-| M1 页面层 | A | Task 1 | 页面 5 个文件 | 无 | 
-| M2 树核心 + 并发 | B | Task 2 + Task 4 | `b_plus_tree.*` | M1 页头、M3 迭代器头 | 
-| M3 迭代器类 | C | Task 3 | `index_iterator.*` | M1 页头 | 
-| M4 集成交付 | D | 测试/报告/提交 | `p2_test.sh`、`result/`、报告 | 全部，只读 | 
+| M1 页面层 | A | Task 1 | 页面 5 个文件 | 无 |
+| M2 树核心 + 并发 | B | Task 2 + Task 4 | `b_plus_tree.*` | M1 页头、M3 迭代器头 |
+| M3 迭代器 + 集成交付 | C | Task 3 + 测试/报告/提交 | `index_iterator.*`、`p2_test.sh`、`result/`、报告 | M1 页头；集成阶段只读全部 |
 
 ### 0.1 文件所有权矩阵
 
-| 文件 | M1 | M2 | M3 | M4 |
-|---|:---:|:---:|:---:|:---:|
-| `src/include/storage/page/b_plus_tree_page.h` | 只读 | 只读 | 只读 | 只读 |
-| `src/storage/page/b_plus_tree_page.cpp` | **写** | — | — | — |
-| `src/include/storage/page/b_plus_tree_leaf_page.h` | **写** | 只读 | 只读 | — |
-| `src/storage/page/b_plus_tree_leaf_page.cpp` | **写** | — | — | — |
-| `src/include/storage/page/b_plus_tree_internal_page.h` | **写** | 只读 | — | — |
-| `src/storage/page/b_plus_tree_internal_page.cpp` | **写** | — | — | — |
-| `src/include/storage/index/b_plus_tree.h` | 只读 | **写** | 只读 | — |
-| `src/storage/index/b_plus_tree.cpp` | — | **写** | — | — |
-| `src/include/storage/index/index_iterator.h` | — | 只读 | **写** | — |
-| `src/storage/index/index_iterator.cpp` | — | — | **写** | — |
-| `p2_test.sh` / `result/` / 报告 | — | — | — | **写** |
-
+| 文件 | M1 | M2 | M3 |
+|---|:---:|:---:|:---:|
+| `src/include/storage/page/b_plus_tree_page.h` | 只读 | 只读 | 只读 |
+| `src/storage/page/b_plus_tree_page.cpp` | **写** | — | — |
+| `src/include/storage/page/b_plus_tree_leaf_page.h` | **写** | 只读 | 只读 |
+| `src/storage/page/b_plus_tree_leaf_page.cpp` | **写** | — | — |
+| `src/include/storage/page/b_plus_tree_internal_page.h` | **写** | 只读 | — |
+| `src/storage/page/b_plus_tree_internal_page.cpp` | **写** | — | — |
+| `src/include/storage/index/b_plus_tree.h` | 只读 | **写** | 只读 |
+| `src/storage/index/b_plus_tree.cpp` | — | **写** | — |
+| `src/include/storage/index/index_iterator.h` | — | 只读 | **写** |
+| `src/storage/index/index_iterator.cpp` | — | — | **写** |
+| `p2_test.sh` / `result/` / 报告 | — | — | **写** |
 
 ### 0.2 启动顺序（唯一需要同步的一次）
 
 1. 负责人先提交一个 `p2-contract` commit：改头文件加入本文档中的所有声明。开发期只构建 `bustub` 静态库，不链接可执行文件（见 1.9）。这是一次性动作，不算并行写入。
-2. 其他三组从 `p2-contract` commit 拉分支：
+2. 其他两组从 `p2-contract` commit 拉分支：
    - `p2/pages`（M1）
    - `p2/tree`（M2）
-   - `p2/iterator`（M3）
-   - `p2/integration`（M4）
+   - `p2/iterator`（M3，含集成交付）
 3. 之后完全并行，不再设中间验收。
-4. 合并顺序：`p2/pages` → `p2/iterator` → `p2/tree` → `p2/integration`。每合一个先编译，最后统一跑测试。
+4. 合并顺序：`p2/pages` → `p2/iterator`（先合迭代器代码）→ `p2/tree`；M3 的最终测试和报告在 `p2/tree` 合入后完成。每合一个先编译，最后统一跑测试。
 
 
 ---
@@ -517,9 +514,9 @@ class BPlusTreeInternalPage : public BPlusTreePage {
 - [ ] `std::mutex root_latch_`（CP2 再加；CP1 加了会触发 unused-private-field）
 - [ ] `Transaction` 的 `page_set_` / `deleted_page_set_` 使用
 
-### 3.3 对外声明（M3 / M4 依赖）
+### 3.3 对外声明（M3 依赖）
 
-> M2 依赖 M3 的 `IndexIterator` 构造签名；M3 的集成测试依赖 M2 的 `Begin/Begin(key)/End` 能跑通；M4 只通过公共 API 跑测试。
+> M2 依赖 M3 的 `IndexIterator` 构造签名；M3 的集成测试依赖 M2 的 `Begin/Begin(key)/End` 能跑通。
 > 下面的私有 helper 是 M2 内部契约，冻结它是为了 CP1→CP2 不返工。
 
 #### 3.3.1 公共 API（`b_plus_tree.h` 已有，补注释）
@@ -795,14 +792,20 @@ class BPlusTreeInternalPage : public BPlusTreePage {
 
 ---
 
-## 4. M3：迭代器类（官方 Task 3）
+## 4. M3：迭代器 + 集成交付（官方 Task 3 + 测试/报告/提交）
 
 ### 4.1 负责文件
 
-| 文件 | 动作 |
+| 文件/目录 | 动作 |
 |---|---|
 | `src/include/storage/index/index_iterator.h` | 声明构造函数、成员、operator |
 | `src/storage/index/index_iterator.cpp` | 实现迭代器 |
+| `p2_test.sh` | 修正测试目标与参数 |
+| `result/` | 保存测试截图 |
+| `_实验2/` 下的报告 | 撰写实验报告 |
+| `.github/workflows/` | 如需 CI，可加 P2 目标 |
+
+**集成交付部分不修改任何 `src/` 源码。**
 
 ### 4.2 需要实现的方法列表
 
@@ -906,21 +909,7 @@ class IndexIterator {
 
 ---
 
-## 5. M4：集成交付
-
-### 5.1 负责文件
-
-| 文件/目录 | 动作 |
-|---|---|
-| `p2_test.sh` | 修正测试目标与参数 |
-| `result/` | 保存测试截图 |
-| `_实验2/` 下的报告 | 撰写实验报告 |
-| `.github/workflows/` | 如需 CI，可加 P2 目标 |
-
-**不修改任何 `src/` 源码。**
-
-
-### 5.2 测试矩阵
+### 4.6 测试矩阵
 
 | 测试 | 命令 | 覆盖 |
 |---|---|---|
@@ -930,46 +919,45 @@ class IndexIterator {
 | 竞争 | `./test/b_plus_tree_contention_test` | 锁竞争基准 |
 | 格式 | `make format` / `make check-lint` / `make check-clang-tidy-p2` | 代码规范 |
 
-### 5.3 合并顺序
+### 4.7 合并顺序
 
 ```text
-p2/pages → p2/iterator → p2/tree → p2/integration
+p2/pages → p2/iterator（迭代器代码）→ p2/tree
 ```
 
 - 每合一个先 `make bustub -j` 编译；全部合完再 `make -j` 链接可执行文件。
-- `p2/tree` 合入前，`p2/iterator` 必须已在 main，否则 `Begin` 链接失败。
+- `p2/tree` 合入前，`p2/iterator` 的迭代器代码必须已在 main，否则 `Begin` 链接失败。
+- `p2/tree` 合入后，M3 再完成最终测试、截图和报告；这些改动只涉及脚本/报告，不改源码。
 - 冲突处理：`b_plus_tree.cpp` 只由 M2 改；`index_iterator.*` 只由 M3 改；页面文件只由 M1 改。
 
-### 5.4 M4 边界
+### 4.8 集成交付边界
 
 - 不改源码；发现 bug 提给对应 owner。
-- 如果时间紧必须由 M4 改源码，等对应 owner 的分支合并完成后再改，保证同一时刻只有一个写者。
+- 如果时间紧必须由 M3 改源码，等对应 owner 的分支合并完成后再改，保证同一时刻只有一个写者。
 - 不修改 `test/storage/*.cpp` 的期望值来“通过”。
 
 ---
 
-## 6. 依赖、分支、合并
+## 5. 依赖、分支、合并
 
-### 6.1 依赖图
+### 5.1 依赖图
 
 ```text
 p2-contract（声明；占位可选）
-   ├── M1 页面层 ──────────────┐
-   ├── M3 迭代器类 ────────────┤
-   ├── M2 树核心 + 并发 ───────┤ 依赖 M1 页 API + M3 构造
-   └── M4 集成交付 ────────────┘ 只读全部
+   ├── M1 页面层
+   ├── M3 迭代器 + 集成交付（迭代器依赖 M1 页 API；集成阶段只读全部）
+   └── M2 树核心 + 并发（依赖 M1 页 API + M3 构造）
 ```
 
-### 6.2 分支
+### 5.2 分支
 
 | 分支 | owner | 允许改 |
 |---|---|---|
 | `p2/pages` | M1 | 页面 5 个文件 |
 | `p2/tree` | M2 | `b_plus_tree.*` |
-| `p2/iterator` | M3 | `index_iterator.*` |
-| `p2/integration` | M4 | `p2_test.sh`、`result/`、报告 |
+| `p2/iterator` | M3 | `index_iterator.*`、`p2_test.sh`、`result/`、报告 |
 
-### 6.3 沟通规则
+### 5.3 沟通规则
 
 - 只有三种情况需要同步：
   1. contract commit 的签名评审（一次）；
@@ -980,7 +968,7 @@ p2-contract（声明；占位可选）
 
 ---
 
-## 7. 已知陷阱
+## 6. 已知陷阱
 
 1. `p2_test.sh` 引用了不存在的 `b_plus_tree_sequential_scale_test`；当前 C1 的 scale 测试在 `b_plus_tree_insert_test.cpp` 的 `BPlusTreeConcurrentTestC1.ScaleTestC1`。
 2. `b_plus_tree_delete_test.cpp` 的两个测试是 `DISABLED_DeleteTest1/2`；默认运行 0 个测试，必须加 `--gtest_also_run_disabled_tests`。
