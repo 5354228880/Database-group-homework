@@ -10,6 +10,7 @@
 //===----------------------------------------------------------------------===//
 #pragma once
 
+#include <mutex>
 #include <queue>
 #include <string>
 #include <vector>
@@ -95,6 +96,9 @@ class BPlusTree {
   void InsertIntoParent(BPlusTreePage *old_node, const KeyType &key, BPlusTreePage *new_node,
                         Transaction *transaction = nullptr);
 
+  void ReleaseLatchFromQueue(Transaction *transaction);
+  void RemovePageFromQueue(Transaction *transaction, Page *page);
+
   void CoalesceOrRedistribute(BPlusTreePage *node, Transaction *transaction = nullptr);
   void Coalesce(BPlusTreePage *neighbor_node, BPlusTreePage *node, int index,
                 Transaction *transaction = nullptr);
@@ -115,6 +119,9 @@ class BPlusTree {
   KeyComparator comparator_;
   int leaf_max_size_;
   int internal_max_size_;
+
+  // 保护 root_page_id_；写操作期间一直持有，使写与写串行化
+  std::mutex root_latch_;
 };
 
 }  // namespace bustub
