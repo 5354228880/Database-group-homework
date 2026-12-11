@@ -101,7 +101,7 @@ class BPlusTree {
   void Redistribute(BPlusTreePage *neighbor_node, BPlusTreePage *node, int index);
   void AdjustRoot();
   // Returns the index of value in parent, or -1.
-  auto GetIndex(BPlusTreePage *parent, const ValueType &value) -> int;
+  auto GetIndex(BPlusTreePage *parent, page_id_t value) -> int;
 
   /* Debug Routines for FREE!! */
   void ToGraph(BPlusTreePage *page, BufferPoolManager *bpm, std::ofstream &out) const;
