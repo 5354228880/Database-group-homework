@@ -29,15 +29,18 @@ class IndexIterator {
   IndexIterator(BufferPoolManager *bpm, Page *page, int index);
   ~IndexIterator();  // NOLINT
 
+  IndexIterator(const IndexIterator &other);
+  auto operator=(const IndexIterator &other) -> IndexIterator &;
+  IndexIterator(IndexIterator &&other) noexcept;
+  auto operator=(IndexIterator &&other) noexcept -> IndexIterator &;
+
   auto IsEnd() -> bool;
 
   auto operator*() -> const MappingType &;
 
   auto operator++() -> IndexIterator &;
 
-  auto operator==(const IndexIterator &itr) const -> bool {
-    return page_ == itr.page_ && index_ == itr.index_;
-  }
+  auto operator==(const IndexIterator &itr) const -> bool { return page_ == itr.page_ && index_ == itr.index_; }
 
   auto operator!=(const IndexIterator &itr) const -> bool { return !(*this == itr); }
 
