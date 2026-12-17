@@ -10,6 +10,7 @@
 //===----------------------------------------------------------------------===//
 #pragma once
 
+#include <mutex>
 #include <queue>
 #include <string>
 #include <vector>
@@ -75,7 +76,36 @@ class BPlusTree {
   void RemoveFromFile(const std::string &file_name, Transaction *transaction = nullptr);
 
  private:
+  enum class Operation { Read, Insert, Delete };
+
   void UpdateRootPageId(int insert_record = 0);
+
+  // ===== P2 contract: see docs/p2-division-and-contract.md =====
+  // Returns a pinned leaf page; the caller must UnpinPage.
+  // CP1 ignores op/transaction. CP2 uses them for latch crabbing.
+  auto FindLeafPage(const KeyType &key, Operation op = Operation::Read,
+                    Transaction *transaction = nullptr) -> Page *;
+  // Returns a pinned leftmost leaf page, or nullptr when the tree is empty.
+  auto FindLeftmostLeafPage() -> Page *;
+
+  void StartNewTree(const KeyType &key, const ValueType &value);
+  // Returns false on duplicate.
+  auto InsertIntoLeaf(LeafPage *leaf, const KeyType &key, const ValueType &value) -> bool;
+  void InsertIntoLeafAfterSplitting(LeafPage *leaf, const KeyType &key, const ValueType &value,
+                                    Transaction *transaction = nullptr);
+  void InsertIntoParent(BPlusTreePage *old_node, const KeyType &key, BPlusTreePage *new_node,
+                        Transaction *transaction = nullptr);
+
+  void ReleaseLatchFromQueue(Transaction *transaction);
+  void RemovePageFromQueue(Transaction *transaction, Page *page);
+
+  void CoalesceOrRedistribute(BPlusTreePage *node, Transaction *transaction = nullptr);
+  void Coalesce(BPlusTreePage *neighbor_node, BPlusTreePage *node, int index,
+                Transaction *transaction = nullptr);
+  void Redistribute(BPlusTreePage *neighbor_node, BPlusTreePage *node, int index);
+  void AdjustRoot();
+  // Returns the index of value in parent, or -1.
+  auto GetIndex(BPlusTreePage *parent, page_id_t value) -> int;
 
   /* Debug Routines for FREE!! */
   void ToGraph(BPlusTreePage *page, BufferPoolManager *bpm, std::ofstream &out) const;
@@ -89,6 +119,9 @@ class BPlusTree {
   KeyComparator comparator_;
   int leaf_max_size_;
   int internal_max_size_;
+
+  // 保护 root_page_id_；写操作期间一直持有，使写与写串行化
+  std::mutex root_latch_;
 };
 
 }  // namespace bustub

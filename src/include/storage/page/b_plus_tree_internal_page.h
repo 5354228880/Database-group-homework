@@ -42,6 +42,27 @@ class BPlusTreeInternalPage : public BPlusTreePage {
   void SetKeyAt(int index, const KeyType &key);
   auto ValueAt(int index) const -> ValueType;
 
+  // ===== P2 contract: see docs/p2-division-and-contract.md =====
+  // Set child page id at index. Modifies array_[index].second.
+  void SetValueAt(int index, const ValueType &value);
+  // Return child index to follow: largest i with KeyAt(i) <= key.
+  // KeyAt(0) is always ignored. Returns [0, GetSize()-1].
+  auto Lookup(const KeyType &key, const KeyComparator &comparator) const -> int;
+  // New root with two children: value[0]=old_value, key[1]=new_key, value[1]=new_value.
+  void PopulateNewRoot(const ValueType &old_value, const KeyType &new_key, const ValueType &new_value);
+  // Insert (new_key, new_value) right after old_value; returns new index or -1.
+  auto InsertNodeAfter(const ValueType &old_value, const ValueType &new_value, const KeyType &new_key) -> int;
+  // Remove entry at index. If index==0, key[0] becomes invalid (Lookup ignores it).
+  void RemoveAt(int index);
+  // Split: move the upper half to recipient; middle_key becomes recipient's key[0].
+  // Does NOT touch parent_page_id_; the tree layer owns it.
+  void MoveHalfTo(BPlusTreeInternalPage *recipient, const KeyType &middle_key);
+  // Merge: append this page's entries to recipient using middle_key as the first key.
+  void MoveAllTo(BPlusTreeInternalPage *recipient, const KeyType &middle_key);
+  // Redistribute one entry; middle_key is supplied by the tree layer.
+  void MoveFirstToEndOf(BPlusTreeInternalPage *recipient, const KeyType &middle_key);
+  void MoveLastToBeginningOf(BPlusTreeInternalPage *recipient, const KeyType &middle_key);
+
  private:
   // Flexible array member for page data.
   MappingType array_[1];
